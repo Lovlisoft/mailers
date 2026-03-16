@@ -1,0 +1,45 @@
+# Docker Compose para desplegar en Dokploy
+# En Dokploy: crear aplicación tipo "Docker Compose" y usar este archivo como Compose Path (ej. ./docker-compose.dokploy.yml)
+# No uses container_name: causa problemas con logs y métricas en Dokploy.
+
+services:
+  mailpit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8025"   # Web UI (Traefik usará este puerto si configuras dominio)
+      - "1025"   # SMTP (expuesto para recepción de correo)
+      - "1110"   # POP3
+    volumes:
+      - mailpit-data:/data
+    environment:
+      MP_DATABASE: /data
+      MP_SAAS_MODE: ${MP_SAAS_MODE:-false}
+      MP_SESSION_SECRET: ${MP_SESSION_SECRET:-}
+      MP_MAX_MESSAGES: ${MP_MAX_MESSAGES:-500}
+      MP_MAX_AGE: ${MP_MAX_AGE:-}
+      MP_LABEL: ${MP_LABEL:-}
+    networks:
+      - dokploy-network
+    # Opcional: etiquetas Traefik si configuras dominio manualmente (si no, usa la pestaña Domains en Dokploy)
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.http.routers.mailpit.rule=Host(`mail.tudominio.com`)"
+    #   - "traefik.http.routers.mailpit.entrypoints=websecure"
+    #   - "traefik.http.routers.mailpit.tls.certResolver=letsencrypt"
+    #   - "traefik.http.services.mailpit.loadbalancer.server.port=8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  mailpit-data:
+
+networks:
+  dokploy-network:
+    external: true

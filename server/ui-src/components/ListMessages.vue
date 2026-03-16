@@ -2,17 +2,17 @@
 import { mailbox } from "../stores/mailbox";
 import CommonMixins from "../mixins/CommonMixins";
 import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
 import { pagination } from "../stores/pagination";
+import { Paperclip, Check } from "lucide-vue-next";
 
 export default {
+	components: { Paperclip, Check },
+
 	mixins: [CommonMixins],
 
 	props: {
-		// use different name to `loading` as that is already in use in CommonMixins
-		loadingMessages: {
-			type: Number,
-			default: 0,
-		},
+		loadingMessages: { type: Number, default: 0 },
 	},
 
 	data() {
@@ -23,7 +23,6 @@ export default {
 	},
 
 	created() {
-		const relativeTime = require("dayjs/plugin/relativeTime");
 		dayjs.extend(relativeTime);
 	},
 
@@ -40,15 +39,11 @@ export default {
 		},
 
 		getRelativeCreated(message) {
-			const d = new Date(message.Created);
-			return dayjs(d).fromNow();
+			return dayjs(message.Created).fromNow();
 		},
 
 		getPrimaryEmailTo(message) {
-			if (message.To && message.To.length > 0) {
-				return message.To[0].Address;
-			}
-
+			if (message.To && message.To.length > 0) return message.To[0].Address;
 			return "[ Undisclosed recipients ]";
 		},
 
@@ -58,63 +53,52 @@ export default {
 
 		toggleSelected(e, id) {
 			e.preventDefault();
-
 			if (this.isSelected(id)) {
-				mailbox.selected = mailbox.selected.filter((ele) => {
-					return ele !== id;
-				});
+				mailbox.selected = mailbox.selected.filter((ele) => ele !== id);
 			} else {
 				mailbox.selected.push(id);
 			}
 		},
 
+		handleCheckboxClick(e, id) {
+			e.preventDefault();
+			if (e.shiftKey) {
+				this.selectRange(e, id);
+			} else {
+				this.toggleSelected(e, id);
+			}
+		},
+
 		selectRange(e, id) {
 			e.preventDefault();
-
 			let selecting = false;
 			const lastSelected = mailbox.selected.length > 0 && mailbox.selected[mailbox.selected.length - 1];
 			if (lastSelected === id) {
-				mailbox.selected = mailbox.selected.filter((ele) => {
-					return ele !== id;
-				});
+				mailbox.selected = mailbox.selected.filter((ele) => ele !== id);
 				return;
 			}
-
 			if (lastSelected === false) {
 				mailbox.selected.push(id);
 				return;
 			}
-
 			for (const d of mailbox.messages) {
 				if (selecting) {
-					if (!this.isSelected(d.ID)) {
-						mailbox.selected.push(d.ID);
-					}
-					if (d.ID === lastSelected || d.ID === id) {
-						// reached backwards select
-						break;
-					}
+					if (!this.isSelected(d.ID)) mailbox.selected.push(d.ID);
+					if (d.ID === lastSelected || d.ID === id) break;
 				} else if (d.ID === id || d.ID === lastSelected) {
-					if (!this.isSelected(d.ID)) {
-						mailbox.selected.push(d.ID);
-					}
+					if (!this.isSelected(d.ID)) mailbox.selected.push(d.ID);
 					selecting = true;
 				}
 			}
 		},
 
 		toTagUrl(t) {
-			if (t.match(/ /)) {
-				t = `"${t}"`;
-			}
-			const p = {
-				q: "tag:" + t,
-			};
+			if (t.match(/ /)) t = `"${t}"`;
+			const p = { q: "tag:" + t };
 			if (pagination.limit !== pagination.defaultLimit) {
 				p.limit = pagination.limit.toString();
 			}
-			const params = new URLSearchParams(p);
-			return "/search?" + params.toString();
+			return "/search?" + new URLSearchParams(p).toString();
 		},
 	},
 };
@@ -122,78 +106,99 @@ export default {
 
 <template>
 	<template v-if="mailbox.messages && mailbox.messages.length">
-		<div class="list-group my-2">
+		<div class="flex flex-col divide-y divide-gray-200">
 			<RouterLink
 				v-for="message in mailbox.messages"
 				:id="message.ID"
 				:key="'message_' + message.ID"
 				:to="'/view/' + message.ID"
-				class="row gx-1 message d-flex small list-group-item list-group-item-action border-start-0 border-end-0"
-				:class="[message.Read ? 'read' : '', isSelected(message.ID) ? ' selected' : '']"
+				class="message flex items-start gap-3 px-3 py-2 transition-colors hover:bg-gray-50 sm:items-center"
+				:class="[
+					message.Read ? 'read' : 'unread',
+					isSelected(message.ID) ? 'selected bg-gray-100' : '',
+				]"
 				@click.meta="toggleSelected($event, message.ID)"
 				@click.ctrl="toggleSelected($event, message.ID)"
 				@click.shift="selectRange($event, message.ID)"
 			>
-				<div class="col-lg-3">
-					<div class="d-lg-none float-end text-muted text-nowrap small">
-						<i v-if="message.Attachments" class="bi bi-paperclip h6 me-1"></i>
-						{{ getRelativeCreated(message) }}
-					</div>
-					<div v-if="message.From" class="overflow-x-hidden">
-						<div class="text-truncate privacy">
-							<b :title="'From: ' + message.From.Address">
-								{{ message.From.Name ? message.From.Name : message.From.Address }}
-							</b>
-						</div>
-					</div>
-					<div class="overflow-x-hidden">
-						<div class="text-truncate text-muted small privacy">
-							To: {{ getPrimaryEmailTo(message) }}
-							<span v-if="message.To && message.To.length > 1"> [+{{ message.To.length - 1 }}] </span>
-						</div>
-					</div>
+				<div
+					class="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-gray-300 cursor-pointer transition-colors hover:border-gray-400"
+					:class="isSelected(message.ID) ? 'bg-gray-900 border-gray-900' : 'bg-white'"
+					@click.stop.prevent="handleCheckboxClick($event, message.ID)"
+				>
+					<Check v-if="isSelected(message.ID)" class="h-3 w-3 text-white" stroke-width="3" />
 				</div>
-				<div class="col-lg-6 col-xxl-7 mt-2 mt-lg-0">
-					<div class="subject text-truncate text-spaces-nowrap">
-						<b>{{ message.Subject !== "" ? message.Subject : "[ no subject ]" }}</b>
-					</div>
-					<div v-if="message.Snippet !== ''" class="small text-muted text-truncate">
-						{{ message.Snippet }}
-					</div>
-					<div v-if="message.Tags.length">
-						<RouterLink
-							v-for="t in message.Tags"
-							:key="t"
-							class="badge me-1"
-							:to="toTagUrl(t)"
-							:style="
-								mailbox.showTagColors
-									? { backgroundColor: colorHash(t) }
-									: { backgroundColor: '#6c757d' }
-							"
-							:title="'Filter messages tagged with ' + t"
-							@click="pagination.start = 0"
+				<div class="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden sm:flex-row sm:items-center sm:gap-3">
+					<div class="flex min-w-0 shrink-0 items-center gap-2 overflow-hidden sm:max-w-[22%] lg:max-w-[20%]">
+						<span
+							v-if="message.From"
+							:class="[
+								'truncate',
+								message.Read ? 'font-normal text-gray-600' : 'font-semibold text-gray-900',
+							]"
 						>
-							{{ t }}
-						</RouterLink>
+							{{ message.From.Name ? message.From.Name : message.From.Address }}
+						</span>
+					</div>
+					<div class="min-w-0 flex-1 overflow-hidden">
+						<span
+							:class="[
+								'truncate block',
+								message.Read ? 'font-normal text-gray-600' : 'font-semibold text-gray-900',
+							]"
+						>
+							{{ message.Subject !== "" ? message.Subject : "[ no subject ]" }}
+						</span>
+						<span v-if="message.Snippet" class="truncate block text-sm text-gray-500">
+							{{ message.Snippet }}
+						</span>
+					</div>
+					<div class="flex shrink-0 items-center gap-1.5 text-xs text-gray-500 sm:min-w-[4rem] sm:justify-end">
+						<Paperclip v-if="message.Attachments" class="h-3.5 w-3.5 shrink-0" />
+						<span>{{ getRelativeCreated(message) }}</span>
+						<div v-if="message.Tags.length" class="flex flex-wrap gap-0.5 sm:hidden">
+							<RouterLink
+								v-for="t in message.Tags"
+								:key="t"
+								:to="toTagUrl(t)"
+								class="rounded px-1 py-0.5 text-[10px] font-medium"
+								:style="
+									mailbox.showTagColors
+										? { backgroundColor: colorHash(t), color: '#fff' }
+										: { backgroundColor: 'var(--muted)', color: 'var(--muted-foreground)' }
+								"
+								@click.stop="pagination.start = 0"
+							>
+								{{ t }}
+							</RouterLink>
+						</div>
 					</div>
 				</div>
-				<div class="d-none d-lg-block col-1 small text-end text-muted">
-					<i v-if="message.Attachments" class="bi bi-paperclip float-start h6"></i>
-					{{ getFileSize(message.Size) }}
-				</div>
-				<div class="d-none d-lg-block col-2 col-xxl-1 small text-end text-muted">
-					{{ getRelativeCreated(message) }}
+				<div v-if="message.Tags.length" class="hidden shrink-0 flex-wrap justify-end gap-0.5 sm:flex lg:min-w-[5rem]">
+					<RouterLink
+						v-for="t in message.Tags"
+						:key="t"
+						:to="toTagUrl(t)"
+						class="rounded px-1 py-0.5 text-[10px] font-medium"
+						:style="
+							mailbox.showTagColors
+								? { backgroundColor: colorHash(t), color: '#fff' }
+								: { backgroundColor: 'var(--muted)', color: 'var(--muted-foreground)' }
+						"
+						@click.stop="pagination.start = 0"
+					>
+						{{ t }}
+					</RouterLink>
 				</div>
 			</RouterLink>
 		</div>
 	</template>
 	<template v-else>
-		<p class="text-center mt-5">
-			<span v-if="loadingMessages > 0" class="text-muted"> Loading messages... </span>
-			<template v-else-if="getSearch()"
-				>No results for <code>{{ getSearch() }}</code></template
-			>
+		<p class="py-12 text-center text-muted-foreground">
+			<span v-if="loadingMessages > 0">Loading messages...</span>
+			<template v-else-if="getSearch()">
+				No results for <code class="rounded bg-muted px-1">{{ getSearch() }}</code>
+			</template>
 			<template v-else>No messages in your mailbox</template>
 		</p>
 	</template>

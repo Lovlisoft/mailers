@@ -1,10 +1,12 @@
 <script>
 import About from "../components/AppAbout.vue";
 import CommonMixins from "../mixins/CommonMixins";
+import LogoMailerslat from "../components/LogoMailerslat.vue";
 
 export default {
 	components: {
 		About,
+		LogoMailerslat,
 	},
 
 	mixins: [CommonMixins],
@@ -12,17 +14,16 @@ export default {
 </script>
 
 <template>
-	<div class="h-100 bg-primary d-flex align-items-center justify-content-center my-2 text-white">
-		<div class="d-block text-center">
-			<RouterLink to="/" class="text-white">
-				<img :src="resolve('/mailpit.svg')" alt="Mailpit" style="max-width: 80%; width: 100px" />
-				<p class="h2 my-3">Page not found</p>
-
-				<p>Click here to continue</p>
+	<div class="flex min-h-[50vh] flex-col items-center justify-center p-8">
+		<div class="text-center">
+			<RouterLink to="/" class="text-foreground no-underline hover:opacity-80 inline-flex flex-col items-center">
+				<LogoMailerslat :size="64" :show-text="true" />
+				<p class="mt-4 text-xl font-semibold">Página no encontrada</p>
+				<p class="mt-2 text-muted-foreground">Haz clic para continuar</p>
 			</RouterLink>
 		</div>
 
-		<div class="d-none">
+		<div class="hidden">
 			<About />
 		</div>
 	</div>

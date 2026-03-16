@@ -2,20 +2,30 @@
 import AjaxLoader from "./AjaxLoader.vue";
 import CommonMixins from "../mixins/CommonMixins";
 import { mailbox } from "../stores/mailbox";
+import { Button } from "./ui/button";
+import { Eye, EyeOff, Trash2, X } from "lucide-vue-next";
 
 export default {
 	components: {
 		AjaxLoader,
+		Button,
+		Eye,
+		EyeOff,
+		Trash2,
+		X,
 	},
 
 	mixins: [CommonMixins],
 
+	props: {
+		compact: { type: Boolean, default: false },
+		alwaysVisible: { type: Boolean, default: false },
+	},
+
 	emits: ["loadMessages"],
 
 	data() {
-		return {
-			mailbox,
-		};
+		return { mailbox };
 	},
 
 	methods: {
@@ -23,11 +33,8 @@ export default {
 			this.$emit("loadMessages");
 		},
 
-		// mark selected messages as read
 		markSelectedRead() {
-			if (!mailbox.selected.length) {
-				return false;
-			}
+			if (!mailbox.selected.length) return;
 			this.put(this.resolve(`/api/v1/messages`), { Read: true, IDs: mailbox.selected }, () => {
 				window.scrollInPlace = true;
 				this.loadMessages();
@@ -38,53 +45,35 @@ export default {
 			return mailbox.selected.indexOf(id) !== -1;
 		},
 
-		// mark selected messages as unread
 		markSelectedUnread() {
-			if (!mailbox.selected.length) {
-				return false;
-			}
+			if (!mailbox.selected.length) return;
 			this.put(this.resolve(`/api/v1/messages`), { Read: false, IDs: mailbox.selected }, () => {
 				window.scrollInPlace = true;
 				this.loadMessages();
 			});
 		},
 
-		// universal handler to delete current or selected messages
 		deleteMessages() {
-			let ids = [];
-			ids = JSON.parse(JSON.stringify(mailbox.selected));
-			if (!ids.length) {
-				return false;
-			}
-
+			const ids = JSON.parse(JSON.stringify(mailbox.selected));
+			if (!ids.length) return;
 			this.delete(this.resolve(`/api/v1/messages`), { IDs: ids }, () => {
 				window.scrollInPlace = true;
 				this.loadMessages();
 			});
 		},
 
-		// test if any selected emails are unread
 		selectedHasUnread() {
-			if (!mailbox.selected.length) {
-				return false;
-			}
+			if (!mailbox.selected.length) return false;
 			for (const i in mailbox.messages) {
-				if (this.isSelected(mailbox.messages[i].ID) && !mailbox.messages[i].Read) {
-					return true;
-				}
+				if (this.isSelected(mailbox.messages[i].ID) && !mailbox.messages[i].Read) return true;
 			}
 			return false;
 		},
 
-		// test of any selected emails are read
 		selectedHasRead() {
-			if (!mailbox.selected.length) {
-				return false;
-			}
+			if (!mailbox.selected.length) return false;
 			for (const i in mailbox.messages) {
-				if (this.isSelected(mailbox.messages[i].ID) && mailbox.messages[i].Read) {
-					return true;
-				}
+				if (this.isSelected(mailbox.messages[i].ID) && mailbox.messages[i].Read) return true;
 			}
 			return false;
 		},
@@ -93,32 +82,54 @@ export default {
 </script>
 
 <template>
-	<template v-if="mailbox.selected.length">
-		<button
-			class="list-group-item list-group-item-action"
-			:disabled="!selectedHasUnread()"
+	<div
+		v-show="alwaysVisible || mailbox.selected.length"
+		:class="[
+			'flex items-center gap-1',
+			compact ? 'flex-row' : 'mt-2 flex-col gap-1 border-t pt-2',
+		]"
+	>
+		<Button
+			variant="ghost"
+			:size="compact ? 'icon' : 'sm'"
+			:class="compact ? 'h-8 w-8' : 'justify-start'"
+			:disabled="!mailbox.selected.length || !selectedHasUnread()"
+			:title="'Marcar como leído'"
 			@click="markSelectedRead"
 		>
-			<i class="bi bi-eye-fill me-1"></i>
-			Mark read
-		</button>
-		<button
-			class="list-group-item list-group-item-action"
-			:disabled="!selectedHasRead()"
+			<Eye :class="compact ? 'h-4 w-4' : 'mr-2 h-4 w-4'" />
+		</Button>
+		<Button
+			variant="ghost"
+			:size="compact ? 'icon' : 'sm'"
+			:class="compact ? 'h-8 w-8' : 'justify-start'"
+			:disabled="!mailbox.selected.length || !selectedHasRead()"
+			:title="'Marcar como no leído'"
 			@click="markSelectedUnread"
 		>
-			<i class="bi bi-eye-slash me-1"></i>
-			Mark unread
-		</button>
-		<button class="list-group-item list-group-item-action" @click="deleteMessages()">
-			<i class="bi bi-trash-fill me-1 text-danger"></i>
-			Delete selected
-		</button>
-		<button class="list-group-item list-group-item-action" @click="mailbox.selected = []">
-			<i class="bi bi-x-circle me-1"></i>
-			Cancel selection
-		</button>
-	</template>
+			<EyeOff :class="compact ? 'h-4 w-4' : 'mr-2 h-4 w-4'" />
+		</Button>
+		<Button
+			variant="ghost"
+			:size="compact ? 'icon' : 'sm'"
+			:class="[compact ? 'h-8 w-8' : 'justify-start', 'text-destructive hover:bg-destructive/10 hover:text-destructive']"
+			:disabled="!mailbox.selected.length"
+			:title="'Eliminar'"
+			@click="deleteMessages"
+		>
+			<Trash2 :class="compact ? 'h-4 w-4' : 'mr-2 h-4 w-4'" />
+		</Button>
+		<Button
+			v-if="mailbox.selected.length"
+			variant="ghost"
+			:size="compact ? 'icon' : 'sm'"
+			:class="compact ? 'h-8 w-8' : 'justify-start'"
+			:title="'Cancelar selección'"
+			@click="mailbox.selected = []"
+		>
+			<X :class="compact ? 'h-4 w-4' : 'mr-2 h-4 w-4'" />
+		</Button>
+	</div>
 
 	<AjaxLoader :loading="loading" />
 </template>

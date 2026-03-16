@@ -95,6 +95,9 @@ type webUIConfigurationResponse struct {
 
 		// Whether the delete button should be hidden
 		HideDeleteAllButton bool
+
+		// Whether SaaS mode is enabled (mail.ers.lat: users, mailboxes, invitations)
+		SaaSMode bool
 	}
 }
 

@@ -1,2 +1,16 @@
 /node_modules
 /mailpit
+.git
+.env
+.env.*
+!.env.example
+*.md
+!README.md
+DEVELOPMENT.md
+docker-compose*.yml
+*.db
+*.sqlite
+/data
+scripts
+Dockerfile*
+.dockerignore

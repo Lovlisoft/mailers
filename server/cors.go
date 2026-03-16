@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -53,7 +54,17 @@ func corsOriginAccessControl(r *http.Request) bool {
 			return true
 		}
 
+		// allow same hostname when both are localhost/127.0.0.1 (e.g. dev: frontend :8025, backend :8026)
+		reqHost, _, splitErr := net.SplitHostPort(r.Host)
+		if splitErr != nil {
+			reqHost = r.Host
+		}
+		reqHostname := asciiFoldString(reqHost)
 		originHostFold := asciiFoldString(u.Hostname())
+		if (reqHostname == "localhost" || reqHostname == "127.0.0.1") && (originHostFold == "localhost" || originHostFold == "127.0.0.1") {
+			return true
+		}
+
 		if corsAllowOrigins[originHostFold] {
 			return true
 		}

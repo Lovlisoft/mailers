@@ -1,21 +1,60 @@
 <script>
 import AboutMailpit from "../components/AppAbout.vue";
 import AjaxLoader from "../components/AjaxLoader.vue";
+import AppConfigModal from "../components/AppConfigModal.vue";
 import CommonMixins from "../mixins/CommonMixins";
+import LogoMailerslat from "../components/LogoMailerslat.vue";
+import NavMailbox from "../components/NavMailbox.vue";
+import NavTags from "../components/NavTags.vue";
 import Message from "../components/message/MessageItem.vue";
 import Release from "../components/message/MessageRelease.vue";
 import Screenshot from "../components/message/MessageScreenshot.vue";
+import SearchForm from "../components/SearchForm.vue";
+import { Button } from "../components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 import { mailbox } from "../stores/mailbox";
 import { pagination } from "../stores/pagination";
+import { ui } from "../stores/ui";
 import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import { ArrowLeft, Eye, EyeOff, Send, Trash2, Download, ChevronLeft, ChevronRight, Paperclip, Settings } from "lucide-vue-next";
 
 export default {
 	components: {
 		AboutMailpit,
 		AjaxLoader,
+		AppConfigModal,
+		LogoMailerslat,
+		NavMailbox,
+		NavTags,
 		Message,
 		Screenshot,
 		Release,
+		SearchForm,
+		Button,
+		DropdownMenu,
+		DropdownMenuContent,
+		DropdownMenuItem,
+		DropdownMenuLabel,
+		DropdownMenuSeparator,
+		DropdownMenuTrigger,
+		ArrowLeft,
+		Eye,
+		EyeOff,
+		Send,
+		Trash2,
+		Download,
+		ChevronLeft,
+		ChevronRight,
+		Paperclip,
+		Settings,
 	},
 
 	mixins: [CommonMixins],
@@ -25,6 +64,7 @@ export default {
 
 	data() {
 		return {
+			ui,
 			mailbox,
 			pagination,
 			message: false,
@@ -101,7 +141,6 @@ export default {
 	},
 
 	created() {
-		const relativeTime = require("dayjs/plugin/relativeTime");
 		dayjs.extend(relativeTime);
 
 		this.initLoadMoreAPIParams();
@@ -474,247 +513,202 @@ export default {
 </script>
 
 <template>
-	<div class="navbar navbar-expand-lg row flex-shrink-0 bg-primary text-white d-print-none" data-bs-theme="dark">
-		<div class="d-none d-xl-block col-xl-3 col-auto pe-0">
-			<RouterLink to="/" class="navbar-brand text-white me-0" @click="pagination.start = 0">
-				<img :src="resolve('/mailpit.svg')" alt="Mailpit" />
-				<span class="ms-2 d-none d-sm-inline">Mailpit</span>
-			</RouterLink>
-		</div>
-		<div v-if="!errorMessage" class="col col-xl-5">
-			<button class="btn btn-outline-light me-3 d-xl-none" title="Return to messages" @click="goBack()">
-				<i class="bi bi-arrow-return-left"></i>
-				<span class="ms-2 d-none d-lg-inline">Back</span>
-			</button>
-			<button class="btn btn-outline-light me-1 me-sm-2" title="Mark unread" @click="toggleRead()">
-				<i class="bi bi-eye-slash me-md-2" :class="isRead ? 'bi-eye-slash' : 'bi-eye'"></i>
-				<span class="d-none d-md-inline">Mark <template v-if="isRead">un</template>read</span>
-			</button>
-			<button
-				v-if="mailbox.uiConfig.MessageRelay && mailbox.uiConfig.MessageRelay.Enabled"
-				class="btn btn-outline-light me-1 me-sm-2"
-				title="Release message"
-				@click="initReleaseModal()"
-			>
-				<i class="bi bi-send me-md-2"></i>
-				<span class="d-none d-md-inline">Release</span>
-			</button>
-			<button class="btn btn-outline-light me-1 me-sm-2" title="Delete message" @click="deleteMessage()">
-				<i class="bi bi-trash-fill me-md-2"></i>
-				<span class="d-none d-md-inline">Delete</span>
-			</button>
-		</div>
-		<div v-if="!errorMessage" class="col-auto col-lg-4 col-xl-4 text-end">
-			<div id="DownloadBtn" class="dropdown d-inline-block">
-				<button
-					type="button"
-					class="btn btn-outline-light dropdown-toggle"
-					data-bs-toggle="dropdown"
-					aria-expanded="false"
-				>
-					<i class="bi bi-file-arrow-down-fill"></i>
-					<span class="d-none d-md-inline ms-1">Download</span>
-				</button>
-				<ul class="dropdown-menu dropdown-menu-end">
-					<li>
-						<a
-							:href="resolve('/api/v1/message/' + message.ID + '/raw?dl=1')"
-							class="dropdown-item"
-							title="Message source including headers, body and attachments"
-						>
-							Raw message
-						</a>
-					</li>
-					<li v-if="message.HTML">
-						<button class="dropdown-item" @click="downloadMessageBody(message.HTML, 'html')">
-							HTML body
-						</button>
-					</li>
-					<li v-if="message.HTML">
-						<button class="dropdown-item" @click="screenshotMessageHTML()">HTML screenshot</button>
-					</li>
-					<li v-if="message.Text">
-						<button class="dropdown-item" @click="downloadMessageBody(message.Text, 'txt')">
-							Text body
-						</button>
-					</li>
-					<template v-if="message.Attachments && message.Attachments.length">
-						<li>
-							<hr class="dropdown-divider" />
-						</li>
-						<li>
-							<h6 class="dropdown-header">Attachments</h6>
-						</li>
-						<li v-for="part in message.Attachments" :key="part.PartID">
-							<RouterLink
-								:to="'/api/v1/message/' + message.ID + '/part/' + part.PartID"
-								class="row m-0 dropdown-item d-flex"
-								target="_blank"
-								:title="part.FileName !== '' ? part.FileName : '[ unknown ]'"
-								style="min-width: 350px"
-							>
-								<div class="col-auto p-0 pe-1">
-									<i class="bi" :class="attachmentIcon(part)"></i>
-								</div>
-								<div class="col text-truncate p-0 pe-1">
-									{{ part.FileName !== "" ? part.FileName : "[ unknown ]" }}
-								</div>
-								<div class="col-auto text-muted small p-0">
-									{{ getFileSize(part.Size) }}
-								</div>
-							</RouterLink>
-						</li>
-					</template>
-					<template v-if="message.Inline && message.Inline.length">
-						<li>
-							<hr class="dropdown-divider" />
-						</li>
-						<li>
-							<h6 class="dropdown-header">Inline image<span v-if="message.Inline.length > 1">s</span></h6>
-						</li>
-						<li v-for="part in message.Inline" :key="part.PartID">
-							<RouterLink
-								:to="'/api/v1/message/' + message.ID + '/part/' + part.PartID"
-								class="row m-0 dropdown-item d-flex"
-								target="_blank"
-								:title="part.FileName !== '' ? part.FileName : '[ unknown ]'"
-								style="min-width: 350px"
-							>
-								<div class="col-auto p-0 pe-1">
-									<i class="bi" :class="attachmentIcon(part)"></i>
-								</div>
-								<div class="col text-truncate p-0 pe-1">
-									{{ part.FileName !== "" ? part.FileName : "[ unknown ]" }}
-								</div>
-								<div class="col-auto text-muted small p-0">
-									{{ getFileSize(part.Size) }}
-								</div>
-							</RouterLink>
-						</li>
-					</template>
-				</ul>
-			</div>
-
+	<header
+		class="flex shrink-0 flex-row flex-wrap items-center gap-3 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:gap-4"
+	>
+		<div class="flex w-full shrink-0 items-end md:w-auto md:max-w-[180px] lg:max-w-[200px]">
 			<RouterLink
-				:to="'/view/' + previousID"
-				class="btn btn-outline-light ms-1 ms-sm-2 me-1"
-				:class="previousID ? '' : 'disabled'"
-				title="View previous message"
+				to="/"
+				class="block hover:opacity-90 transition-opacity"
+				@click="pagination.start = 0"
+				aria-label="Ir al inicio"
 			>
-				<i class="bi bi-caret-left-fill"></i>
-			</RouterLink>
-			<RouterLink :to="'/view/' + nextID" class="btn btn-outline-light" :class="nextID ? '' : 'disabled'">
-				<i class="bi bi-caret-right-fill" title="View next message"></i>
+				<LogoMailerslat variant="header" />
 			</RouterLink>
 		</div>
-	</div>
+		<div class="flex flex-1 min-w-0 justify-center md:max-w-2xl">
+			<SearchForm />
+		</div>
+		<div class="flex items-center gap-2 md:gap-3">
+			<RouterLink v-if="previousID" :to="'/view/' + previousID">
+				<Button variant="ghost" size="icon" class="h-9 w-9 hover:bg-muted" title="Mensaje anterior">
+					<ChevronLeft class="h-4 w-4" />
+				</Button>
+			</RouterLink>
+			<Button v-else variant="ghost" size="icon" class="h-9 w-9 cursor-not-allowed opacity-40" disabled title="Mensaje anterior">
+				<ChevronLeft class="h-4 w-4" />
+			</Button>
+			<RouterLink v-if="nextID" :to="'/view/' + nextID">
+				<Button variant="ghost" size="icon" class="h-9 w-9 hover:bg-muted" title="Siguiente mensaje">
+					<ChevronRight class="h-4 w-4" />
+				</Button>
+			</RouterLink>
+			<Button v-else variant="ghost" size="icon" class="h-9 w-9 cursor-not-allowed opacity-40" disabled title="Siguiente mensaje">
+				<ChevronRight class="h-4 w-4" />
+			</Button>
+			<Button variant="ghost" size="sm" class="hidden md:flex gap-1.5 hover:bg-muted" title="Configuración" @click="ui.openModals.SettingsModal = true">
+				<Settings class="h-4 w-4" />
+				<span class="text-[13px]">Config</span>
+			</Button>
+		</div>
+	</header>
 
-	<div class="row flex-fill" style="min-height: 0">
-		<div class="d-none d-xl-flex col-xl-3 h-100 flex-column">
-			<div v-if="mailbox.uiConfig.Label" class="text-center badge text-bg-primary py-2 my-2 w-100">
-				<div class="text-truncate fw-normal" style="line-height: 1rem">
-					{{ mailbox.uiConfig.Label }}
-				</div>
+	<div class="flex min-h-0 flex-1 flex-row">
+		<aside
+			class="relative z-10 hidden w-full flex-col overflow-y-auto border-r border-border/80 bg-background p-3 md:flex md:max-w-[200px] lg:max-w-[220px] font-apple"
+		>
+			<NavMailbox />
+			<NavTags />
+			<div class="mt-auto shrink-0 border-t border-border/60 pt-3">
+				<Button variant="ghost" size="sm" class="w-full justify-start gap-2 text-muted-foreground hover:text-foreground hover:bg-muted/60" @click="ui.openModals.SettingsModal = true">
+					<Settings class="h-4 w-4 shrink-0" />
+					<span class="text-[13px] font-medium">Configuración</span>
+				</Button>
 			</div>
-
-			<div class="list-group my-2" :class="mailbox.uiConfig.Label ? 'mt-0' : ''">
-				<button class="list-group-item list-group-item-action" @click="goBack()">
-					<i class="bi bi-arrow-return-left me-1"></i>
-					<span class="ms-1">
-						Return to
-						<template v-if="mailbox.searching">search</template>
-						<template v-else>inbox</template>
-					</span>
-					<span
-						v-if="mailbox.unread && !errorMessage"
-						class="badge rounded-pill ms-1 float-end text-bg-secondary"
-						title="Unread messages"
-					>
-						{{ formatNumber(mailbox.unread) }}
-					</span>
-				</button>
-			</div>
-
-			<div
-				id="MessageList"
-				ref="MessageList"
-				class="flex-grow-1 overflow-y-auto px-1 me-n1"
-				@scroll="scrollHandler"
+		</aside>
+		<aside
+			id="MessageList"
+			ref="MessageList"
+			class="hidden w-full flex-col overflow-y-auto border-r border-border/80 bg-background p-3 xl:flex xl:max-w-[280px] font-apple"
+		>
+			<RouterLink
+				to="/"
+				class="mb-2 flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-muted/60 transition-colors"
+				@click="pagination.start = 0"
 			>
-				<button v-if="liveLoaded >= 100" class="w-100 alert alert-warning small" @click="reloadWindow()">
-					Reload to see newer messages
-				</button>
-				<template v-if="messagesList && messagesList.length">
-					<div class="list-group">
+				<span class="flex items-center gap-2">
+					<ArrowLeft class="h-4 w-4 shrink-0" />
+					{{ mailbox.searching ? "Búsqueda" : "Inbox" }}
+				</span>
+				<span v-if="mailbox.unread && !errorMessage" class="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+					{{ formatNumber(mailbox.unread) }}
+				</span>
+			</RouterLink>
+			<button
+				v-if="liveLoaded >= 100"
+				class="mb-2 w-full rounded-lg border border-amber-500/50 bg-amber-500/10 px-2.5 py-2 text-left text-[13px]"
+				@click="reloadWindow()"
+			>
+				Recargar para ver mensajes nuevos
+			</button>
+			<div class="flex flex-1 flex-col gap-0.5 overflow-y-auto" @scroll="scrollHandler">
+				<RouterLink
+					v-for="summary in messagesList"
+					:id="summary.ID"
+					:key="'summary_' + summary.ID"
+					:to="'/view/' + summary.ID"
+					class="flex flex-col gap-1 rounded-md px-2 py-2 text-sm transition-colors hover:bg-muted"
+					:class="[
+						summary.Read ? 'opacity-70' : '',
+						isActive(summary.ID) ? 'bg-muted font-medium' : '',
+					]"
+					@click="pagination.start = 0"
+				>
+					<div class="flex items-center justify-between gap-2">
+						<span class="truncate font-medium">{{ summary.From?.Name || summary.From?.Address || "" }}</span>
+						<span class="shrink-0 text-xs text-muted-foreground">
+							<Paperclip v-if="summary.Attachments" class="inline h-3 w-3" />
+							{{ getRelativeCreated(summary) }}
+						</span>
+					</div>
+					<div class="truncate text-xs text-muted-foreground">
+						To: {{ getPrimaryEmailTo(summary) }}
+						<span v-if="summary.To && summary.To.length > 1">[+{{ summary.To.length - 1 }}]</span>
+					</div>
+					<div class="truncate font-medium">
+						{{ summary.Subject !== "" ? summary.Subject : "[ no subject ]" }}
+					</div>
+					<div v-if="summary.Tags?.length" class="flex flex-wrap gap-1">
 						<RouterLink
-							v-for="summary in messagesList"
-							:id="summary.ID"
-							:key="'summary_' + summary.ID"
-							:to="'/view/' + summary.ID"
-							class="row gx-1 message d-flex small list-group-item list-group-item-action message"
-							:class="[summary.Read ? 'read' : '', isActive(summary.ID) ? 'active' : '']"
+							v-for="t in summary.Tags"
+							:key="t"
+							:to="toTagUrl(t)"
+							class="rounded px-1.5 py-0.5 text-xs font-medium"
+							:style="
+								mailbox.showTagColors
+									? { backgroundColor: colorHash(t), color: '#fff' }
+									: { backgroundColor: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }
+							"
+							@click="pagination.start = 0"
 						>
-							<div class="col overflow-x-hidden">
-								<div class="text-truncate privacy small">
-									<strong v-if="summary.From" :title="'From: ' + summary.From.Address">
-										{{ summary.From.Name ? summary.From.Name : summary.From.Address }}
-									</strong>
-								</div>
-							</div>
-							<div class="col-auto small">
-								<i v-if="summary.Attachments" class="bi bi-paperclip h6"></i>
-								{{ getRelativeCreated(summary) }}
-							</div>
-							<div class="col-12 overflow-x-hidden">
-								<div class="text-truncate privacy small">
-									To: {{ getPrimaryEmailTo(summary) }}
-									<span v-if="summary.To && summary.To.length > 1">
-										[+{{ summary.To.length - 1 }}]
-									</span>
-								</div>
-							</div>
-							<div class="col-12 overflow-x-hidden mt-1">
-								<div class="text-truncates small">
-									<b>{{ summary.Subject !== "" ? summary.Subject : "[ no subject ]" }}</b>
-								</div>
-							</div>
-							<div v-if="summary.Tags.length" class="col-12">
-								<RouterLink
-									v-for="t in summary.Tags"
-									:key="t"
-									class="badge me-1"
-									:to="toTagUrl(t)"
-									:style="
-										mailbox.showTagColors
-											? { backgroundColor: colorHash(t) }
-											: { backgroundColor: '#6c757d' }
-									"
-									:title="'Filter messages tagged with ' + t"
-									@click="pagination.start = 0"
-								>
-									{{ t }}
-								</RouterLink>
-							</div>
+							{{ t }}
 						</RouterLink>
 					</div>
-				</template>
+				</RouterLink>
 			</div>
+		</aside>
 
-			<AboutMailpit />
-		</div>
-
-		<div class="col-xl-9 mh-100 ps-0 ps-md-2 pe-0">
-			<div id="message-page" class="mh-100" style="overflow-y: auto">
-				<template v-if="errorMessage">
-					<h3 class="text-center my-3">
-						{{ errorMessage }}
-					</h3>
-				</template>
+		<main class="min-h-0 flex-1 flex flex-col overflow-hidden">
+			<div v-if="!errorMessage && message" class="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/80 bg-muted/20 px-3 py-2">
+				<Button variant="ghost" size="sm" class="h-8 gap-1.5 text-[13px]" title="Marcar como no leído" @click="toggleRead()">
+					<EyeOff v-if="isRead" class="h-4 w-4" />
+					<Eye v-else class="h-4 w-4" />
+					{{ isRead ? "No leído" : "Leído" }}
+				</Button>
+				<Button
+					v-if="mailbox.uiConfig.MessageRelay && mailbox.uiConfig.MessageRelay.Enabled"
+					variant="ghost"
+					size="sm"
+					class="h-8 gap-1.5 text-[13px]"
+					title="Enviar mensaje"
+					@click="initReleaseModal()"
+				>
+					<Send class="h-4 w-4" />
+					Enviar
+				</Button>
+				<Button variant="ghost" size="sm" class="h-8 gap-1.5 text-[13px] text-destructive hover:text-destructive" title="Eliminar" @click="deleteMessage()">
+					<Trash2 class="h-4 w-4" />
+					Eliminar
+				</Button>
+				<DropdownMenu>
+					<DropdownMenuTrigger as-child>
+						<Button variant="ghost" size="sm" class="h-8 gap-1.5 text-[13px]">
+							<Download class="h-4 w-4" />
+							Descargar
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="start" class="min-w-[200px]">
+						<DropdownMenuItem as-child>
+							<a :href="resolve('/api/v1/message/' + message.ID + '/raw?dl=1')" target="_blank">Mensaje raw</a>
+						</DropdownMenuItem>
+						<DropdownMenuItem v-if="message.HTML" @click="downloadMessageBody(message.HTML, 'html')">Cuerpo HTML</DropdownMenuItem>
+						<DropdownMenuItem v-if="message.HTML" @click="screenshotMessageHTML()">Captura HTML</DropdownMenuItem>
+						<DropdownMenuItem v-if="message.Text" @click="downloadMessageBody(message.Text, 'txt')">Cuerpo texto</DropdownMenuItem>
+						<template v-if="message.Attachments && message.Attachments.length">
+							<DropdownMenuSeparator />
+							<DropdownMenuLabel>Adjuntos</DropdownMenuLabel>
+							<DropdownMenuItem v-for="part in message.Attachments" :key="part.PartID" as-child>
+								<RouterLink :to="'/api/v1/message/' + message.ID + '/part/' + part.PartID" target="_blank" class="flex items-center gap-2 min-w-[280px]">
+									<Paperclip class="h-4 w-4 shrink-0" />
+									<span class="truncate">{{ part.FileName || "[ sin nombre ]" }}</span>
+									<span class="shrink-0 text-muted-foreground text-xs">{{ getFileSize(part.Size) }}</span>
+								</RouterLink>
+							</DropdownMenuItem>
+						</template>
+						<template v-if="message.Inline && message.Inline.length">
+							<DropdownMenuSeparator />
+							<DropdownMenuLabel>Imágenes inline</DropdownMenuLabel>
+							<DropdownMenuItem v-for="part in message.Inline" :key="part.PartID" as-child>
+								<RouterLink :to="'/api/v1/message/' + message.ID + '/part/' + part.PartID" target="_blank" class="flex items-center gap-2 min-w-[280px]">
+									<Paperclip class="h-4 w-4 shrink-0" />
+									<span class="truncate">{{ part.FileName || "[ sin nombre ]" }}</span>
+									<span class="shrink-0 text-muted-foreground text-xs">{{ getFileSize(part.Size) }}</span>
+								</RouterLink>
+							</DropdownMenuItem>
+						</template>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</div>
+			<div id="message-page" class="min-h-0 flex-1 overflow-y-auto p-4">
+				<p v-if="errorMessage" class="py-12 text-center text-destructive">
+					{{ errorMessage }}
+				</p>
 				<Message v-else-if="message" :key="message.ID" :message="message" />
 			</div>
-		</div>
+		</main>
 	</div>
 
+	<AppConfigModal @switch-mailbox="$router.push('/')" />
 	<AboutMailpit modals />
 	<AjaxLoader :loading="loading" />
 	<Release

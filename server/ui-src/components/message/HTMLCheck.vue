@@ -182,7 +182,7 @@ export default {
 				this.$emit("setBadgeStyle", "bg-success");
 				return "text-success";
 			} else if (this.summary.Total.Unsupported < 10 && this.summary.Total.Partial < 15) {
-				this.$emit("setBadgeStyle", "bg-warning text-primary");
+				this.$emit("setBadgeStyle", "bg-amber-100 text-foreground dark:bg-amber-900/30");
 				return "text-warning";
 			}
 

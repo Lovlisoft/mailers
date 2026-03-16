@@ -162,6 +162,12 @@ func InitDB() error {
 	return nil
 }
 
+// GetDB returns the database connection for use by other packages (e.g. SaaS users/mailboxes).
+// Only use for global tables (users, mailboxes); tenant-scoped data must go through this package.
+func GetDB() *sql.DB {
+	return db
+}
+
 // Tenant applies an optional prefix to the table name
 func tenant(table string) string {
 	return fmt.Sprintf("%s%s", config.TenantID, table)

@@ -1,23 +1,41 @@
 <script>
-import NavSelected from "../components/NavSelected.vue";
+import NavSelected from "./NavSelected.vue";
 import AjaxLoader from "./AjaxLoader.vue";
 import CommonMixins from "../mixins/CommonMixins";
+import { Button } from "./ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "./ui/dialog";
 import { mailbox } from "../stores/mailbox";
 import { pagination } from "../stores/pagination";
+import { ui } from "../stores/ui";
+import { ArrowLeft, Eye, Trash2 } from "lucide-vue-next";
 
 export default {
 	components: {
 		NavSelected,
 		AjaxLoader,
+		Button,
+		Dialog,
+		DialogContent,
+		DialogDescription,
+		DialogFooter,
+		DialogHeader,
+		DialogTitle,
+		ArrowLeft,
+		Eye,
+		Trash2,
 	},
 
 	mixins: [CommonMixins],
 
 	props: {
-		modals: {
-			type: Boolean,
-			default: false,
-		},
+		modals: { type: Boolean, default: false },
 	},
 
 	emits: ["loadMessages"],
@@ -29,43 +47,72 @@ export default {
 		};
 	},
 
+	computed: {
+		markAllReadOpen: {
+			get() {
+				return !!ui.openModals.SearchMarkAllReadModal;
+			},
+			set(v) {
+				ui.openModals.SearchMarkAllReadModal = v;
+			},
+		},
+		deleteAllOpen: {
+			get() {
+				return !!ui.openModals.SearchDeleteAllModal;
+			},
+			set(v) {
+				ui.openModals.SearchDeleteAllModal = v;
+			},
+		},
+	},
+
 	methods: {
 		loadMessages() {
-			this.hideNav(); // hide mobile menu
+			this.hideNav();
 			this.$emit("loadMessages");
 		},
 
 		deleteAllMessages() {
 			const s = this.getSearch();
-			if (!s) {
-				return;
-			}
-
+			if (!s) return;
 			let uri = this.resolve(`/api/v1/search`) + "?query=" + encodeURIComponent(s);
 			if (mailbox.timeZone !== "" && (s.indexOf("after:") !== -1 || s.indexOf("before:") !== -1)) {
 				uri += "&tz=" + encodeURIComponent(mailbox.timeZone);
 			}
-
 			this.delete(uri, false, () => {
 				this.$router.push("/");
 			});
+			this.deleteAllOpen = false;
 		},
 
 		markAllRead() {
 			const s = this.getSearch();
-			if (!s) {
-				return;
-			}
-
+			if (!s) return;
 			let uri = this.resolve(`/api/v1/messages`);
 			if (mailbox.timeZone !== "" && (s.indexOf("after:") !== -1 || s.indexOf("before:") !== -1)) {
 				uri += "?tz=" + encodeURIComponent(mailbox.timeZone);
 			}
-
 			this.put(uri, { read: true, search: s }, () => {
 				window.scrollInPlace = true;
 				this.loadMessages();
 			});
+			this.markAllReadOpen = false;
+		},
+
+		openMarkAllRead() {
+			if (mailbox.skipConfirmations) {
+				this.markAllRead();
+			} else {
+				this.markAllReadOpen = true;
+			}
+		},
+
+		openDeleteAll() {
+			if (mailbox.skipConfirmations) {
+				this.deleteAllMessages();
+			} else {
+				this.deleteAllOpen = true;
+			}
 		},
 	},
 };
@@ -73,63 +120,41 @@ export default {
 
 <template>
 	<template v-if="!modals">
-		<div v-if="mailbox.uiConfig.Label" class="text-center badge text-bg-primary py-2 my-2 w-100">
-			<div class="text-truncate fw-normal" style="line-height: 1rem">
-				{{ mailbox.uiConfig.Label }}
-			</div>
+		<div v-if="mailbox.uiConfig.Label" class="mb-2 rounded-md border border-border bg-muted px-3 py-2 text-center text-sm">
+			{{ mailbox.uiConfig.Label }}
 		</div>
 
-		<div class="list-group my-2" :class="mailbox.uiConfig.Label ? 'mt-0' : ''">
-			<RouterLink to="/" class="list-group-item list-group-item-action" @click="pagination.start = 0">
-				<i class="bi bi-arrow-return-left me-1"></i>
-				<span class="ms-1">Inbox</span>
-				<span
-					v-if="mailbox.unread"
-					class="badge rounded-pill ms-1 float-end text-bg-secondary"
-					title="Unread messages"
-				>
+		<div class="flex flex-col gap-1">
+			<RouterLink
+				to="/"
+				class="flex w-full items-center justify-between rounded-md border border-border bg-muted px-3 py-2 text-sm font-medium hover:bg-muted/80"
+				@click="pagination.start = 0"
+			>
+				<span class="flex items-center gap-2">
+					<ArrowLeft class="h-4 w-4" />
+					Inbox
+				</span>
+				<span v-if="mailbox.unread" class="rounded-full bg-muted-foreground/20 px-2 py-0.5 text-xs text-muted-foreground">
 					{{ formatNumber(mailbox.unread) }}
 				</span>
 			</RouterLink>
+
 			<template v-if="!mailbox.selected.length">
 				<button
-					v-if="mailbox.skipConfirmations"
-					class="list-group-item list-group-item-action"
+					class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
 					:disabled="!mailbox.messages_unread"
-					@click="markAllRead"
+					@click="openMarkAllRead"
 				>
-					<i class="bi bi-eye-fill me-1"></i>
+					<Eye class="h-4 w-4" />
 					Mark all read
 				</button>
-				<button
-					v-else
-					class="list-group-item list-group-item-action"
-					data-bs-toggle="modal"
-					data-bs-target="#MarkAllReadModal"
-					:disabled="!mailbox.messages_unread"
-				>
-					<i class="bi bi-eye-fill me-1"></i>
-					Mark all read
-				</button>
-				<!-- checking if MessageRelay is defined prevents UI flicker while loading -->
 				<template v-if="mailbox.uiConfig.MessageRelay && !mailbox.uiConfig.HideDeleteAllButton">
 					<button
-						v-if="mailbox.skipConfirmations"
-						class="list-group-item list-group-item-action"
+						class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-destructive/10"
 						:disabled="!mailbox.count"
-						@click="deleteAllMessages"
+						@click="openDeleteAll"
 					>
-						<i class="bi bi-trash-fill me-1 text-danger"></i>
-						Delete all
-					</button>
-					<button
-						v-else
-						class="list-group-item list-group-item-action"
-						data-bs-toggle="modal"
-						data-bs-target="#DeleteAllModal"
-						:disabled="!mailbox.count"
-					>
-						<i class="bi bi-trash-fill me-1 text-danger"></i>
+						<Trash2 class="h-4 w-4" />
 						Delete all
 					</button>
 				</template>
@@ -140,68 +165,41 @@ export default {
 	</template>
 
 	<template v-else>
-		<!-- Modals -->
-		<div
-			id="MarkAllReadModal"
-			class="modal fade"
-			tabindex="-1"
-			aria-labelledby="MarkAllReadModalLabel"
-			aria-hidden="true"
-		>
-			<div class="modal-dialog">
-				<div class="modal-content">
-					<div class="modal-header">
-						<h5 id="MarkAllReadModalLabel" class="modal-title">Mark all search results as read?</h5>
-						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-					</div>
-					<div class="modal-body">
-						This will mark {{ formatNumber(mailbox.messages_unread) }} message<span
-							v-if="mailbox.messages_unread > 1"
-							>s</span
-						>
-						matching <code>{{ getSearch() }}</code>
-						as read.
-					</div>
-					<div class="modal-footer">
-						<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-						<button type="button" class="btn btn-success" data-bs-dismiss="modal" @click="markAllRead">
-							Confirm
-						</button>
-					</div>
-				</div>
-			</div>
-		</div>
+		<Dialog v-model:open="markAllReadOpen">
+			<DialogContent>
+				<DialogHeader>
+					<DialogTitle>Mark all search results as read?</DialogTitle>
+					<DialogDescription>
+						This will mark {{ formatNumber(mailbox.messages_unread) }} message{{
+							mailbox.messages_unread > 1 ? "s" : ""
+						}}
+						matching <code>{{ getSearch() }}</code> as read.
+					</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
+					<Button variant="outline" @click="markAllReadOpen = false">Cancel</Button>
+					<Button @click="markAllRead">Confirm</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
 
-		<div
-			id="DeleteAllModal"
-			class="modal fade"
-			tabindex="-1"
-			aria-labelledby="DeleteAllModalLabel"
-			aria-hidden="true"
-		>
-			<div class="modal-dialog">
-				<div class="modal-content">
-					<div class="modal-header">
-						<h5 id="DeleteAllModalLabel" class="modal-title">Delete all messages matching search?</h5>
-						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-					</div>
-					<div class="modal-body">
-						This will permanently delete {{ formatNumber(mailbox.count) }} message<span
-							v-if="mailbox.count > 1"
-							>s</span
-						>
-						matching
-						<code>{{ getSearch() }}</code>
-					</div>
-					<div class="modal-footer">
-						<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-						<button type="button" class="btn btn-danger" data-bs-dismiss="modal" @click="deleteAllMessages">
-							Delete
-						</button>
-					</div>
-				</div>
-			</div>
-		</div>
+		<Dialog v-model:open="deleteAllOpen">
+			<DialogContent>
+				<DialogHeader>
+					<DialogTitle>Delete all messages matching search?</DialogTitle>
+					<DialogDescription>
+						This will permanently delete {{ formatNumber(mailbox.count) }} message{{
+							mailbox.count > 1 ? "s" : ""
+						}}
+						matching <code>{{ getSearch() }}</code>
+					</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
+					<Button variant="outline" @click="deleteAllOpen = false">Cancel</Button>
+					<Button variant="destructive" @click="deleteAllMessages">Delete</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
 	</template>
 
 	<AjaxLoader :loading="loading" />

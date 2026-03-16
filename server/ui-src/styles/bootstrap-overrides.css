@@ -1,0 +1,36 @@
+/* Override Bootstrap para mantener consistencia con tema blanco/neutral */
+:root {
+	--bs-primary: oklch(0.2 0 0);
+	--bs-primary-rgb: 51, 51, 51;
+	--bs-primary-bg-subtle: oklch(0.965 0 0);
+	--bs-link-color: oklch(0.145 0 0);
+	--bs-link-hover-color: oklch(0.2 0 0);
+}
+
+/* Eliminar azules y subrayados de todos los enlaces */
+a,
+a:hover,
+a:focus,
+a:visited,
+[href],
+.router-link-active,
+.router-link-exact-active {
+	color: inherit !important;
+	text-decoration: none !important;
+}
+
+a:hover,
+.router-link-active:hover,
+.router-link-exact-active:hover {
+	opacity: 0.85;
+}
+
+.btn-primary {
+	background-color: var(--bs-primary) !important;
+	border-color: var(--bs-primary) !important;
+}
+
+.btn-primary:hover {
+	background-color: oklch(0.3 0 0) !important;
+	border-color: oklch(0.3 0 0) !important;
+}

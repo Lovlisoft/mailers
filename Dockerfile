@@ -21,7 +21,9 @@ LABEL org.opencontainers.image.title="Mailpit" \
 
 COPY --from=builder /mailpit /mailpit
 
-RUN apk upgrade --no-cache && apk add --no-cache tzdata
+RUN apk upgrade --no-cache && apk add --no-cache tzdata && mkdir -p /data
+
+VOLUME ["/data"]
 
 EXPOSE 1025/tcp 1110/tcp 8025/tcp
 

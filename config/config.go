@@ -54,6 +54,12 @@ var (
 	// allowing multiple isolated instances of Mailpit to share a database.
 	TenantID string
 
+	// SaaSMode enables multi-tenant SaaS: users, mailboxes, invitations, session auth.
+	SaaSMode bool
+
+	// SessionSecret is used to sign session cookies when SaaSMode is true (env: MP_SESSION_SECRET).
+	SessionSecret string
+
 	// Label to identify this Mailpit instance (optional).
 	// This gets applied to web UI, SMTP and optional POP3 server.
 	Label string
@@ -307,6 +313,14 @@ func VerifyConfig() error {
 	TenantID = DBTenantID(TenantID)
 	if TenantID != "" {
 		logger.Log().Infof("[db] using tenant \"%s\"", TenantID)
+	}
+
+	if SaaSMode {
+		if SessionSecret == "" {
+			SessionSecret = "mailpit-saas-dev-secret-change-in-production"
+			logger.Log().Warn("[saas] session secret not set; using default (set MP_SESSION_SECRET in production)")
+		}
+		logger.Log().Info("[saas] SaaS mode enabled (mail.ers.lat)")
 	}
 
 	re := regexp.MustCompile(`.*:\d+$`)

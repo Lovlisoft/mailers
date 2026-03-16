@@ -1,8 +1,30 @@
 <script>
 import CommonMixins from "../mixins/CommonMixins";
 import { mailbox } from "../stores/mailbox";
+import { ui } from "../stores/ui";
+import { Button } from "./ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "./ui/dialog";
+import { Input } from "./ui/input";
 
 export default {
+	components: {
+		Button,
+		Dialog,
+		DialogContent,
+		DialogDescription,
+		DialogFooter,
+		DialogHeader,
+		DialogTitle,
+		Input,
+	},
+
 	mixins: [CommonMixins],
 
 	data() {
@@ -12,6 +34,17 @@ export default {
 			validTagRe: /^([a-zA-Z0-9\- ._@]){1,100}$/,
 			tagToDelete: false,
 		};
+	},
+
+	computed: {
+		editTagsOpen: {
+			get() {
+				return !!ui.openModals.EditTagsModal;
+			},
+			set(v) {
+				ui.openModals.EditTagsModal = v;
+			},
+		},
 	},
 
 	watch: {
@@ -28,33 +61,23 @@ export default {
 
 	methods: {
 		validTag(t) {
-			if (!t.after.match(/^([a-zA-Z0-9\- ._@]){1,100}$/)) {
-				return false;
-			}
-
+			if (!t.after.match(/^([a-zA-Z0-9\- ._@]){1,100}$/)) return false;
 			const lower = t.after.toLowerCase();
 			for (let x = 0; x < this.editableTags.length; x++) {
 				if (this.editableTags[x].before !== t.before && lower === this.editableTags[x].before.toLowerCase()) {
 					return false;
 				}
 			}
-
 			return true;
 		},
 
 		renameTag(t) {
-			if (!this.validTag(t) || t.before === t.after) {
-				return;
-			}
-
-			this.put(this.resolve(`/api/v1/tags/` + encodeURI(t.before)), { Name: t.after }, () => {
-				// the API triggers a reload via websockets
-			});
+			if (!this.validTag(t) || t.before === t.after) return;
+			this.put(this.resolve(`/api/v1/tags/` + encodeURI(t.before)), { Name: t.after }, () => {});
 		},
 
 		deleteTag() {
 			this.delete(this.resolve(`/api/v1/tags/` + encodeURI(this.tagToDelete.before)), null, () => {
-				// the API triggers a reload via websockets
 				this.tagToDelete = false;
 			});
 		},
@@ -74,60 +97,49 @@ export default {
 </script>
 
 <template>
-	<div
-		id="EditTagsModal"
-		class="modal fade"
-		tabindex="-1"
-		aria-labelledby="EditTagsModalLabel"
-		aria-hidden="true"
-		data-bs-keyboard="false"
-	>
-		<div class="modal-dialog modal-lg">
-			<div class="modal-content">
-				<div class="modal-header">
-					<h5 id="EditTagsModalLabel" class="modal-title">Edit tags</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-				</div>
-				<div class="modal-body">
-					<p>
-						Renaming a tag will update the tag for all messages. Deleting a tag will only delete the tag
-						itself, and not any messages which had the tag.
-					</p>
-					<div v-for="(t, i) in editableTags" :key="'tag_' + i" class="mb-3">
-						<div class="input-group has-validation">
-							<input
-								v-model.trim="t.after"
-								type="text"
-								class="form-control"
-								:class="!validTag(t) ? 'is-invalid' : ''"
-								aria-describedby="inputGroupPrepend"
-								required
-								@keydown.enter="renameTag(t)"
-								@keydown.esc="t.after = t.before"
-								@focus="resetTagEdit(t)"
-							/>
-							<button v-if="t.before != t.after" class="btn btn-success" @click="renameTag(t)">
-								Save
-							</button>
-							<template v-else>
-								<button
-									class="btn btn-outline-danger"
-									:class="tagToDelete.before == t.before ? 'text-white btn-danger' : ''"
-									@click="!tagToDelete ? (tagToDelete = t) : deleteTag()"
-									@blur="tagToDelete = false"
-								>
-									<template v-if="tagToDelete == t"> Confirm? </template>
-									<template v-else> Delete </template>
-								</button>
-							</template>
-							<div class="invalid-feedback">Invalid tag name</div>
-						</div>
+	<Dialog v-model:open="editTagsOpen">
+		<DialogContent class="max-w-lg">
+			<DialogHeader>
+				<DialogTitle>Edit tags</DialogTitle>
+				<DialogDescription>
+					Renaming a tag will update the tag for all messages. Deleting a tag will only delete the tag
+					itself, and not any messages which had the tag.
+				</DialogDescription>
+			</DialogHeader>
+			<div class="space-y-3 py-4">
+				<div v-for="(t, i) in editableTags" :key="'tag_' + i" class="flex gap-2">
+					<Input
+						v-model.trim="t.after"
+						:class="!validTag(t) ? 'border-destructive' : ''"
+						@keydown.enter="renameTag(t)"
+						@keydown.esc="t.after = t.before"
+						@focus="resetTagEdit(t)"
+					/>
+					<div class="flex shrink-0 gap-1">
+						<Button
+							v-if="t.before !== t.after"
+							@click="renameTag(t)"
+						>
+							Save
+						</Button>
+						<template v-else>
+							<Button
+								:variant="tagToDelete?.before === t.before ? 'destructive' : 'outline'"
+								@click="!tagToDelete ? (tagToDelete = t) : deleteTag()"
+								@blur="tagToDelete = false"
+							>
+								{{ tagToDelete?.before === t.before ? "Confirm?" : "Delete" }}
+							</Button>
+						</template>
 					</div>
 				</div>
-				<div class="modal-footer">
-					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-				</div>
+				<p v-if="editableTags.some((t) => !validTag(t))" class="text-sm text-destructive">
+					Invalid tag name
+				</p>
 			</div>
-		</div>
-	</div>
+			<DialogFooter>
+				<Button variant="outline" @click="editTagsOpen = false">Close</Button>
+			</DialogFooter>
+		</DialogContent>
+	</Dialog>
 </template>

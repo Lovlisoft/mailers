@@ -1,20 +1,13 @@
 <script>
 export default {
 	props: {
-		loading: {
-			type: Number,
-			default: 0,
-		},
+		loading: { type: Number, default: 0 },
 	},
 };
 </script>
 
 <template>
 	<div v-if="loading > 0" class="loader">
-		<div class="d-flex justify-content-center align-items-center h-100">
-			<div class="spinner-border text-muted" role="status">
-				<span class="visually-hidden">Loading...</span>
-			</div>
-		</div>
+		<div class="h-8 w-8 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground"></div>
 	</div>
 </template>

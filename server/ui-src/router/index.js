@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import MailboxView from "../views/MailboxView.vue";
+import RootView from "../views/RootView.vue";
 import MessageView from "../views/MessageView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
 import SearchView from "../views/SearchView.vue";
@@ -10,13 +10,13 @@ if (d) {
 	webroot = d.dataset.webroot;
 }
 
-// paths are relative to webroot
+// paths are relative to webroot. RootView shows HomepageView (SaaS login) or MailboxView.
 const router = createRouter({
 	history: createWebHistory(webroot),
 	routes: [
 		{
 			path: "/",
-			component: MailboxView,
+			component: RootView,
 		},
 		{
 			path: "/search",

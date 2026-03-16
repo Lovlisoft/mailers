@@ -1,13 +1,15 @@
 <script>
 import CommonMixins from "../mixins/CommonMixins";
-import { Toast } from "bootstrap";
+import { Button } from "./ui/button";
 import { mailbox } from "../stores/mailbox";
 import { pagination } from "../stores/pagination";
+import { X, Mail } from "lucide-vue-next";
 
 export default {
+	components: { Button, X, Mail },
+
 	mixins: [CommonMixins],
 
-	// global event bus to handle message status changes
 	inject: ["eventBus"],
 
 	data() {
@@ -17,19 +19,17 @@ export default {
 			toastMessage: false,
 			reconnectRefresh: false,
 			socketURI: false,
-			socketLastConnection: 0, // timestamp to track reconnection times & avoid reloading mailbox on short disconnections
-			socketBreaks: 0, // to track sockets that continually connect & disconnect, reset every 15s
-			pauseNotifications: false, // prevent spamming
+			socketLastConnection: 0,
+			socketBreaks: 0,
+			pauseNotifications: false,
 			version: false,
-			clientErrors: [], // errors received via websocket
+			clientErrors: [],
 		};
 	},
 
 	mounted() {
 		const d = document.getElementById("app");
-		if (d) {
-			this.version = d.dataset.version;
-		}
+		if (d) this.version = d.dataset.version;
 
 		const proto = location.protocol === "https:" ? "wss" : "ws";
 		this.socketURI = proto + "://" + document.location.host + this.resolve(`/api/events`);
@@ -45,7 +45,6 @@ export default {
 	},
 
 	methods: {
-		// websocket connect
 		connect() {
 			const ws = new WebSocket(this.socketURI);
 			ws.onmessage = (e) => {
@@ -56,62 +55,39 @@ export default {
 					return;
 				}
 
-				// new messages
 				if (response.Type === "new" && response.Data) {
 					this.eventBus.emit("new", response.Data);
-
 					for (const i in response.Data.Tags) {
-						if (
-							mailbox.tags.findIndex((e) => {
-								return e.toLowerCase() === response.Data.Tags[i].toLowerCase();
-							}) < 0
-						) {
+						if (mailbox.tags.findIndex((e) => e.toLowerCase() === response.Data.Tags[i].toLowerCase()) < 0) {
 							mailbox.tags.push(response.Data.Tags[i]);
-							mailbox.tags.sort((a, b) => {
-								return a.toLowerCase().localeCompare(b.toLowerCase());
-							});
+							mailbox.tags.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 						}
 					}
-
-					// send notifications
 					if (!this.pauseNotifications) {
 						this.pauseNotifications = true;
 						const from = response.Data.From !== null ? response.Data.From.Address : "[unknown]";
 						this.browserNotify("New mail from: " + from, response.Data.Subject);
 						this.setMessageToast(response.Data);
-						// delay notifications by 2s
 						window.setTimeout(() => {
 							this.pauseNotifications = false;
 						}, 2000);
 					}
 				} else if (response.Type === "prune") {
-					// messages have been deleted, reload messages to adjust
 					window.scrollInPlace = true;
-					mailbox.refresh = true; // trigger refresh
-					window.setTimeout(() => {
-						mailbox.refresh = false;
-					}, 500);
+					mailbox.refresh = true;
+					window.setTimeout(() => (mailbox.refresh = false), 500);
 					this.eventBus.emit("prune");
 				} else if (response.Type === "stats" && response.Data) {
-					// refresh mailbox stats
 					mailbox.total = response.Data.Total;
 					mailbox.unread = response.Data.Unread;
-
-					// detect version updated, refresh is needed
-					if (this.version !== response.Data.Version) {
-						location.reload();
-					}
+					if (this.version !== response.Data.Version) location.reload();
 				} else if (response.Type === "delete" && response.Data) {
-					// broadcast for components
 					this.eventBus.emit("delete", response.Data);
 				} else if (response.Type === "update" && response.Data) {
-					// broadcast for components
 					this.eventBus.emit("update", response.Data);
 				} else if (response.Type === "truncate") {
-					// broadcast for components
 					this.eventBus.emit("truncate");
 				} else if (response.Type === "error") {
-					// broadcast for components
 					this.addClientError(response.Data);
 				}
 			};
@@ -121,49 +97,27 @@ export default {
 				this.socketLastConnection = Date.now();
 				if (this.reconnectRefresh) {
 					this.reconnectRefresh = false;
-					mailbox.refresh = true; // trigger refresh
-					window.setTimeout(() => {
-						mailbox.refresh = false;
-					}, 500);
+					mailbox.refresh = true;
+					window.setTimeout(() => (mailbox.refresh = false), 500);
 				}
 			};
 
 			ws.onclose = () => {
 				if (this.socketLastConnection === 0) {
-					// connection failed immediately after connecting to Mailpit implies proxy websockets aren't configured
-					console.log("Unable to connect to websocket, disabling websocket support");
+					console.log("Unable to connect to websocket");
 					return;
 				}
-
-				if (mailbox.connected) {
-					// count disconnections
-					this.socketBreaks++;
-				}
-
-				// set disconnected state
+				if (mailbox.connected) this.socketBreaks++;
 				mailbox.connected = false;
-
 				if (this.socketBreaks > 3) {
-					// give up after > 3 successful socket connections & disconnections within a 15 second window,
-					// something is not working right on their end, see issue #319
-					console.log("Unstable websocket connection, disabling websocket support");
+					console.log("Unstable websocket connection");
 					return;
 				}
-				if (Date.now() - this.socketLastConnection > 5000) {
-					// only refresh mailbox if the last successful connection was broken for > 5 seconds
-					this.reconnectRefresh = true;
-				} else {
-					this.reconnectRefresh = false;
-				}
-
-				setTimeout(() => {
-					this.connect(); // reconnect
-				}, 1000);
+				this.reconnectRefresh = Date.now() - this.socketLastConnection > 5000;
+				setTimeout(() => this.connect(), 1000);
 			};
 
-			ws.onerror = function () {
-				ws.close();
-			};
+			ws.onerror = () => ws.close();
 		},
 
 		socketBreakReset() {
@@ -174,116 +128,84 @@ export default {
 		},
 
 		browserNotify(title, message) {
-			if (!("Notification" in window)) {
-				return;
-			}
-
-			if (Notification.permission === "granted") {
-				const options = {
-					body: message,
-					icon: this.resolve("/notification.png"),
-				};
-
-				(() => new Notification(title, options))();
-			}
+			if (!("Notification" in window) || Notification.permission !== "granted") return;
+			new Notification(title, { body: message, icon: this.resolve("/notification.png") });
 		},
 
 		setMessageToast(m) {
-			// don't display if browser notifications are enabled, or a toast is already displayed
-			if (mailbox.notificationsEnabled || this.toastMessage) {
-				return;
-			}
-
+			if (mailbox.notificationsEnabled || this.toastMessage) return;
 			this.toastMessage = m;
-
-			const el = document.getElementById("messageToast");
-			if (el) {
-				el.addEventListener("hidden.bs.toast", () => {
-					this.toastMessage = false;
-				});
-
-				Toast.getOrCreateInstance(el).show();
-			}
+			setTimeout(() => {
+				if (this.toastMessage?.ID === m.ID) this.toastMessage = false;
+			}, 5000);
 		},
 
 		closeToast() {
-			const el = document.getElementById("messageToast");
-			if (el) {
-				Toast.getOrCreateInstance(el).hide();
-			}
+			this.toastMessage = false;
 		},
 
 		addClientError(d) {
-			d.expire = Date.now() + 5000; // expire after 5s
+			d.expire = Date.now() + 5000;
 			this.clientErrors.push(d);
 		},
 
 		errorNotificationCron() {
 			window.setTimeout(() => {
-				this.clientErrors.forEach((err, idx) => {
-					if (err.expire < Date.now()) {
-						this.clientErrors.splice(idx, 1);
-					}
-				});
+				this.clientErrors = this.clientErrors.filter((err) => err.expire >= Date.now());
 				this.errorNotificationCron();
 			}, 1000);
+		},
+
+		dismissError(i) {
+			this.clientErrors.splice(i, 1);
 		},
 	},
 };
 </script>
 
 <template>
-	<div class="toast-container position-fixed bottom-0 end-0 p-3">
+	<div class="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
 		<div
 			v-for="(error, i) in clientErrors"
 			:key="'error_' + i"
-			class="toast show"
-			role="alert"
-			aria-live="assertive"
-			aria-atomic="true"
+			class="flex max-w-sm flex-col rounded-lg border bg-background shadow-lg"
 		>
-			<div class="toast-header">
-				<svg
-					class="bd-placeholder-img rounded me-2"
-					width="20"
-					height="20"
-					xmlns="http://www.w3.org/2000/svg"
-					aria-hidden="true"
-					preserveAspectRatio="xMidYMid slice"
-					focusable="false"
-				>
-					<rect width="100%" height="100%" :fill="error.Level === 'warning' ? '#ffc107' : '#dc3545'"></rect>
-				</svg>
-				<strong class="me-auto">{{ error.Type }}</strong>
-				<small class="text-body-secondary">{{ error.IP }}</small>
-				<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+			<div class="flex items-center justify-between gap-2 border-b px-3 py-2">
+				<div
+					class="h-3 w-3 rounded-full"
+					:class="error.Level === 'warning' ? 'bg-amber-500' : 'bg-destructive'"
+				></div>
+				<strong class="flex-1 text-sm">{{ error.Type }}</strong>
+				<span class="text-xs text-muted-foreground">{{ error.IP }}</span>
+				<Button variant="ghost" size="icon" class="h-6 w-6" @click="dismissError(i)">
+					<X class="h-4 w-4" />
+				</Button>
 			</div>
-			<div class="toast-body">
-				{{ error.Message }}
-			</div>
+			<div class="px-3 py-2 text-sm">{{ error.Message }}</div>
 		</div>
 
-		<div id="messageToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
-			<div v-if="toastMessage" class="toast-header">
-				<i class="bi bi-envelope-exclamation-fill me-2"></i>
-				<strong class="me-auto">
-					<RouterLink :to="'/view/' + toastMessage.ID" @click="closeToast">New message</RouterLink>
-				</strong>
-				<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
-			</div>
-
-			<div class="toast-body">
-				<div>
-					<RouterLink
-						:to="'/view/' + toastMessage.ID"
-						class="d-block text-truncate text-body-secondary"
-						@click="closeToast"
-					>
-						<template v-if="toastMessage.Subject !== ''">{{ toastMessage.Subject }}</template>
-						<template v-else> [ no subject ] </template>
+		<div
+			v-if="toastMessage"
+			class="flex max-w-sm flex-col rounded-lg border bg-background shadow-lg"
+		>
+			<div class="flex items-center justify-between gap-2 border-b px-3 py-2">
+				<Mail class="h-4 w-4 text-foreground" />
+				<strong class="flex-1 text-sm">
+					<RouterLink :to="'/view/' + toastMessage.ID" class="hover:opacity-90" @click="closeToast">
+						New message
 					</RouterLink>
-				</div>
+				</strong>
+				<Button variant="ghost" size="icon" class="h-6 w-6" @click="closeToast">
+					<X class="h-4 w-4" />
+				</Button>
 			</div>
+			<RouterLink
+				:to="'/view/' + toastMessage.ID"
+				class="block truncate px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50"
+				@click="closeToast"
+			>
+				{{ toastMessage.Subject !== "" ? toastMessage.Subject : "[ no subject ]" }}
+			</RouterLink>
 		</div>
 	</div>
 </template>

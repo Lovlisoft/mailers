@@ -89,6 +89,8 @@ func init() {
 	rootCmd.Flags().IntVar(&config.Compression, "compression", config.Compression, "Compression level to store raw messages (0-3)")
 	rootCmd.Flags().StringVar(&config.Label, "label", config.Label, "Optional label identify this Mailpit instance")
 	rootCmd.Flags().StringVar(&config.TenantID, "tenant-id", config.TenantID, "Database tenant ID to isolate data")
+	rootCmd.Flags().BoolVar(&config.SaaSMode, "saas", config.SaaSMode, "Enable SaaS mode: users, mailboxes, invitations, session auth (mail.ers.lat)")
+	rootCmd.Flags().StringVar(&config.SessionSecret, "session-secret", config.SessionSecret, "Secret to sign session cookies when SaaS mode is enabled")
 	rootCmd.Flags().IntVarP(&config.MaxMessages, "max", "m", config.MaxMessages, "Max number of messages to store")
 	rootCmd.Flags().StringVar(&config.MaxAge, "max-age", config.MaxAge, "Max age of messages in either (h)ours or (d)ays (eg: 3d)")
 	rootCmd.Flags().BoolVar(&config.UseMessageDates, "use-message-dates", config.UseMessageDates, "Use message dates as the received dates")
@@ -206,6 +208,11 @@ func initConfigFromEnv() {
 	}
 
 	config.TenantID = os.Getenv("MP_TENANT_ID")
+
+	config.SaaSMode = getEnabledFromEnv("MP_SAAS_MODE")
+	if len(os.Getenv("MP_SESSION_SECRET")) > 0 {
+		config.SessionSecret = os.Getenv("MP_SESSION_SECRET")
+	}
 
 	config.Label = os.Getenv("MP_LABEL")
 

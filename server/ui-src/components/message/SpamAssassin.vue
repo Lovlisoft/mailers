@@ -106,11 +106,11 @@ export default {
 		badgeStyle(ignorePadding = false) {
 			let badgeStyle = "bg-success";
 			if (this.check.Error) {
-				badgeStyle = "bg-warning text-primary";
+				badgeStyle = "bg-amber-100 text-foreground dark:bg-amber-900/30";
 			} else if (this.check.IsSpam) {
 				badgeStyle = "bg-danger";
 			} else if (this.check.Score >= 4) {
-				badgeStyle = "bg-warning text-primary";
+				badgeStyle = "bg-amber-100 text-foreground dark:bg-amber-900/30";
 			}
 
 			if (!ignorePadding && String(this.check.Score).includes(".")) {

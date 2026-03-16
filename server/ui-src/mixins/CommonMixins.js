@@ -1,14 +1,19 @@
 import axios from "axios";
 import dayjs from "dayjs";
 import ColorHash from "color-hash";
-import { Modal, Offcanvas } from "bootstrap";
 import { limitOptions } from "../stores/pagination";
+import { openModal, closeModal, hideSheet } from "../stores/ui";
 
-// BootstrapElement is used to return a fake Bootstrap element
-// if the ID returns nothing to prevent errors.
-class BootstrapElement {
-	hide() {}
-	show() {}
+// Modal API bridge for backward compatibility with modal(id).show()/hide()
+function createModalBridge(id) {
+	return {
+		show() {
+			openModal(id);
+		},
+		hide() {
+			closeModal(id);
+		},
+	};
 }
 
 // Set up the color hash generator lightness and hue to ensure darker colors
@@ -95,22 +100,14 @@ export default {
 			};
 		},
 
-		// generic modal get/set function
+		// generic modal get/set function - uses Vue reactive UI store
 		modal(id) {
-			const e = document.getElementById(id);
-			if (e) {
-				return Modal.getOrCreateInstance(e);
-			}
-			// in case there are open/close actions
-			return new BootstrapElement();
+			return createModalBridge(id);
 		},
 
-		// close mobile navigation
+		// close mobile navigation (sheet)
 		hideNav() {
-			const e = document.getElementById("offcanvas");
-			if (e) {
-				Offcanvas.getOrCreateInstance(e).hide();
-			}
+			hideSheet();
 		},
 
 		/**

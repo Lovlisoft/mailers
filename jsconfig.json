@@ -1,0 +1,10 @@
+{
+	"compilerOptions": {
+		"baseUrl": ".",
+		"paths": {
+			"@/*": ["./server/ui-src/*"]
+		}
+	},
+	"include": ["server/ui-src/**/*"],
+	"exclude": ["node_modules"]
+}

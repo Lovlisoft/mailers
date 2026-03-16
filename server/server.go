@@ -26,6 +26,7 @@ import (
 	"github.com/axllent/mailpit/internal/tools"
 	"github.com/axllent/mailpit/server/apiv1"
 	"github.com/axllent/mailpit/server/handlers"
+	"github.com/axllent/mailpit/server/saas"
 	"github.com/axllent/mailpit/server/websockets"
 	"github.com/gorilla/mux"
 	"github.com/lithammer/shortuuid/v4"
@@ -77,11 +78,11 @@ func Listen() {
 	}
 
 	// UI shortcut
-	r.HandleFunc(config.Webroot+"view/latest", middleWareFunc(handlers.RedirectToLatestMessage)).Methods("GET")
+	r.HandleFunc(config.Webroot+"view/latest", middleWareFunc(tenantWare(handlers.RedirectToLatestMessage))).Methods("GET")
 
 	// frontend testing
-	r.HandleFunc(config.Webroot+"view/{id}.html", middleWareFunc(apiv1.GetMessageHTML)).Methods("GET")
-	r.HandleFunc(config.Webroot+"view/{id}.txt", middleWareFunc(apiv1.GetMessageText)).Methods("GET")
+	r.HandleFunc(config.Webroot+"view/{id}.html", middleWareFunc(tenantWare(apiv1.GetMessageHTML))).Methods("GET")
+	r.HandleFunc(config.Webroot+"view/{id}.txt", middleWareFunc(tenantWare(apiv1.GetMessageText))).Methods("GET")
 
 	// web UI via virtual index.html
 	r.PathPrefix(config.Webroot + "view/").Handler(middleWareFunc(index)).Methods("GET")
@@ -157,31 +158,40 @@ func Listen() {
 	}
 }
 
+// tenantWare wraps fn with TenantMiddleware when SaaSMode is on (scopes storage to current mailbox).
+func tenantWare(fn http.HandlerFunc) http.HandlerFunc {
+	if config.SaaSMode {
+		return saas.TenantMiddleware(fn)
+	}
+	return fn
+}
+
 func apiRoutes() *mux.Router {
 	r := mux.NewRouter()
 
-	// API V1
-	r.HandleFunc(config.Webroot+"api/v1/messages", middleWareFunc(apiv1.GetMessages)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/messages", middleWareFunc(apiv1.SetReadStatus)).Methods("PUT")
-	r.HandleFunc(config.Webroot+"api/v1/messages", middleWareFunc(apiv1.DeleteMessages)).Methods("DELETE")
-	r.HandleFunc(config.Webroot+"api/v1/search", middleWareFunc(apiv1.Search)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/search", middleWareFunc(apiv1.DeleteSearch)).Methods("DELETE")
-	r.HandleFunc(config.Webroot+"api/v1/send", sendAPIAuthMiddleware(apiv1.SendMessageHandler)).Methods("POST")
-	r.HandleFunc(config.Webroot+"api/v1/tags", middleWareFunc(apiv1.GetAllTags)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/tags", middleWareFunc(apiv1.SetMessageTags)).Methods("PUT")
-	r.HandleFunc(config.Webroot+"api/v1/tags/{tag}", middleWareFunc(apiv1.RenameTag)).Methods("PUT")
-	r.HandleFunc(config.Webroot+"api/v1/tags/{tag}", middleWareFunc(apiv1.DeleteTag)).Methods("DELETE")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/part/{partID}", middleWareFunc(apiv1.DownloadAttachment)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/part/{partID}/thumb", middleWareFunc(apiv1.Thumbnail)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/headers", middleWareFunc(apiv1.GetHeaders)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/raw", middleWareFunc(apiv1.DownloadRaw)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/release", middleWareFunc(apiv1.ReleaseMessage)).Methods("POST")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/html-check", middleWareFunc(apiv1.HTMLCheck)).Methods("GET")
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}/link-check", middleWareFunc(apiv1.LinkCheck)).Methods("GET")
+	// API V1 - message/storage routes use TenantMiddleware in SaaS mode to scope by current mailbox
+	tenant := tenantWare
+	r.HandleFunc(config.Webroot+"api/v1/messages", middleWareFunc(tenant(apiv1.GetMessages))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/messages", middleWareFunc(tenant(apiv1.SetReadStatus))).Methods("PUT")
+	r.HandleFunc(config.Webroot+"api/v1/messages", middleWareFunc(tenant(apiv1.DeleteMessages))).Methods("DELETE")
+	r.HandleFunc(config.Webroot+"api/v1/search", middleWareFunc(tenant(apiv1.Search))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/search", middleWareFunc(tenant(apiv1.DeleteSearch))).Methods("DELETE")
+	r.HandleFunc(config.Webroot+"api/v1/send", sendAPIAuthMiddleware(tenant(apiv1.SendMessageHandler))).Methods("POST")
+	r.HandleFunc(config.Webroot+"api/v1/tags", middleWareFunc(tenant(apiv1.GetAllTags))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/tags", middleWareFunc(tenant(apiv1.SetMessageTags))).Methods("PUT")
+	r.HandleFunc(config.Webroot+"api/v1/tags/{tag}", middleWareFunc(tenant(apiv1.RenameTag))).Methods("PUT")
+	r.HandleFunc(config.Webroot+"api/v1/tags/{tag}", middleWareFunc(tenant(apiv1.DeleteTag))).Methods("DELETE")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/part/{partID}", middleWareFunc(tenant(apiv1.DownloadAttachment))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/part/{partID}/thumb", middleWareFunc(tenant(apiv1.Thumbnail))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/headers", middleWareFunc(tenant(apiv1.GetHeaders))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/raw", middleWareFunc(tenant(apiv1.DownloadRaw))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/release", middleWareFunc(tenant(apiv1.ReleaseMessage))).Methods("POST")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/html-check", middleWareFunc(tenant(apiv1.HTMLCheck))).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}/link-check", middleWareFunc(tenant(apiv1.LinkCheck))).Methods("GET")
 	if config.EnableSpamAssassin != "" {
-		r.HandleFunc(config.Webroot+"api/v1/message/{id}/sa-check", middleWareFunc(apiv1.SpamAssassinCheck)).Methods("GET")
+		r.HandleFunc(config.Webroot+"api/v1/message/{id}/sa-check", middleWareFunc(tenant(apiv1.SpamAssassinCheck))).Methods("GET")
 	}
-	r.HandleFunc(config.Webroot+"api/v1/message/{id}", middleWareFunc(apiv1.GetMessage)).Methods("GET")
+	r.HandleFunc(config.Webroot+"api/v1/message/{id}", middleWareFunc(tenant(apiv1.GetMessage))).Methods("GET")
 	r.HandleFunc(config.Webroot+"api/v1/info", middleWareFunc(apiv1.AppInfo)).Methods("GET")
 	r.HandleFunc(config.Webroot+"api/v1/webui", middleWareFunc(apiv1.WebUIConfig)).Methods("GET")
 	r.HandleFunc(config.Webroot+"api/v1/swagger.json", middleWareFunc(swaggerBasePath)).Methods("GET")
@@ -199,6 +209,20 @@ func apiRoutes() *mux.Router {
 
 	// web UI websocket
 	r.HandleFunc(config.Webroot+"api/events", apiWebsocket).Methods("GET")
+
+	// SaaS: auth and mailboxes (when SaaSMode is true)
+	if config.SaaSMode {
+		r.HandleFunc(config.Webroot+"api/v1/auth/register", middleWareFunc(saas.RegisterHandler)).Methods("POST")
+		r.HandleFunc(config.Webroot+"api/v1/auth/login", middleWareFunc(saas.LoginHandler)).Methods("POST")
+		r.HandleFunc(config.Webroot+"api/v1/auth/logout", middleWareFunc(saas.LogoutHandler)).Methods("POST")
+		r.HandleFunc(config.Webroot+"api/v1/auth/me", middleWareFunc(saas.MeHandler)).Methods("GET")
+		r.HandleFunc(config.Webroot+"api/v1/mailboxes", middleWareFunc(saas.ListMailboxesHandler)).Methods("GET")
+		r.HandleFunc(config.Webroot+"api/v1/mailboxes", middleWareFunc(saas.CreateMailboxHandler)).Methods("POST")
+		r.HandleFunc(config.Webroot+"api/v1/mailboxes/current", middleWareFunc(saas.SetCurrentMailboxHandler)).Methods("PUT")
+		r.HandleFunc(config.Webroot+"api/v1/mailboxes/{id}/members", middleWareFunc(saas.ListMembersHandler)).Methods("GET")
+		r.HandleFunc(config.Webroot+"api/v1/mailboxes/{id}/members", middleWareFunc(saas.InviteMemberHandler)).Methods("POST")
+		r.HandleFunc(config.Webroot+"api/v1/mailboxes/{id}/members/{user_id}", middleWareFunc(saas.RemoveMemberHandler)).Methods("DELETE")
+	}
 
 	// return blank 200 response for OPTIONS requests for CORS
 	r.PathPrefix(config.Webroot + "api/v1/").Handler(middleWareFunc(apiv1.GetOptions)).Methods("OPTIONS")
@@ -299,10 +323,10 @@ func middleWareFunc(fn http.HandlerFunc) http.HandlerFunc {
 			w.Header().Set("Access-Control-Allow-Headers", "*")
 		}
 
-		// Check basic authentication headers if configured.
+		// Check basic authentication headers if configured (skip when SaaS mode uses session auth).
 		// OPTIONS requests are skipped if CORS is enabled, since browsers omit credentials for preflight checks.
 		isCORSOptionsRequest := AccessControlAllowOrigin != "" && r.Method == http.MethodOptions
-		if !isCORSOptionsRequest && auth.UICredentials != nil {
+		if !isCORSOptionsRequest && auth.UICredentials != nil && !config.SaaSMode {
 			user, pass, ok := r.BasicAuth()
 
 			if !ok {

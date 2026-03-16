@@ -1,0 +1,37 @@
+# Despliegue Mailpit (modo desarrollo / SaaS)
+# Uso: docker compose up -d
+# UI: http://localhost:8025  |  SMTP: localhost:1025  |  POP3: localhost:1110
+
+services:
+  mailpit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mailpit
+    restart: unless-stopped
+    ports:
+      - "${MP_UI_PORT:-8025}:8025"   # Web UI
+      - "${MP_SMTP_PORT:-1025}:1025" # SMTP
+      - "${MP_POP3_PORT:-1110}:1110" # POP3
+    volumes:
+      - mailpit-data:/data
+    environment:
+      # Base de datos SQLite (persistente en volumen)
+      MP_DATABASE: /data
+      # Opcional: modo SaaS (usuarios, buzones, invitaciones)
+      MP_SAAS_MODE: ${MP_SAAS_MODE:-false}
+      MP_SESSION_SECRET: ${MP_SESSION_SECRET:-}
+      # Límites
+      MP_MAX_MESSAGES: ${MP_MAX_MESSAGES:-500}
+      MP_MAX_AGE: ${MP_MAX_AGE:-}
+      # Etiqueta de instancia
+      MP_LABEL: ${MP_LABEL:-}
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  mailpit-data:

@@ -2,8 +2,27 @@
 import CommonMixins from "../mixins/CommonMixins";
 import { mailbox } from "../stores/mailbox";
 import { pagination } from "../stores/pagination";
+import { ui } from "../stores/ui";
+import { Button } from "./ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { Tag, ChevronDown } from "lucide-vue-next";
 
 export default {
+	components: {
+		Button,
+		DropdownMenu,
+		DropdownMenuContent,
+		DropdownMenuItem,
+		DropdownMenuTrigger,
+		Tag,
+		ChevronDown,
+	},
+
 	mixins: [CommonMixins],
 
 	data() {
@@ -14,40 +33,26 @@ export default {
 	},
 
 	methods: {
-		// test whether a tag is currently being searched for (in the URL)
 		inSearch(tag) {
 			const urlParams = new URLSearchParams(window.location.search);
 			const query = urlParams.get("q");
-			if (!query) {
-				return false;
-			}
-
+			if (!query) return false;
 			const re = new RegExp(`(^|\\s)tag:("${tag}"|${tag}\\b)`, "i");
 			return query.match(re);
 		},
 
-		// toggle a tag search in the search URL, add or remove it accordingly
 		toggleTag(e, tag) {
 			e.preventDefault();
-
 			const urlParams = new URLSearchParams(window.location.search);
 			let query = urlParams.get("q") ? urlParams.get("q") : "";
-
 			const re = new RegExp(`(^|\\s)((-|\\!)?tag:"?${tag}"?)($|\\s)`, "i");
-
 			if (query.match(re)) {
-				// remove is exists
 				query = query.replace(re, "$1$4");
 			} else {
-				// add to query
-				if (tag.match(/ /)) {
-					tag = `"${tag}"`;
-				}
+				if (tag.match(/ /)) tag = `"${tag}"`;
 				query = query + " tag:" + tag;
 			}
-
 			query = query.trim();
-
 			if (query === "") {
 				this.$router.push("/");
 			} else {
@@ -61,17 +66,16 @@ export default {
 		},
 
 		toTagUrl(t) {
-			if (t.match(/ /)) {
-				t = `"${t}"`;
-			}
-			const p = {
-				q: "tag:" + t,
-			};
+			if (t.match(/ /)) t = `"${t}"`;
+			const p = { q: "tag:" + t };
 			if (pagination.limit !== pagination.defaultLimit) {
 				p.limit = pagination.limit.toString();
 			}
-			const params = new URLSearchParams(p);
-			return "/search?" + params.toString();
+			return "/search?" + new URLSearchParams(p).toString();
+		},
+
+		openEditTags() {
+			ui.openModals.EditTagsModal = true;
 		},
 	},
 };
@@ -79,38 +83,36 @@ export default {
 
 <template>
 	<template v-if="mailbox.tags && mailbox.tags.length">
-		<div class="mt-4 text-muted">
-			<button class="btn btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Tags</button>
-			<ul class="dropdown-menu dropdown-menu-end">
-				<li>
-					<button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#EditTagsModal">
-						Edit tags
-					</button>
-				</li>
-				<li>
-					<button class="dropdown-item" @click="mailbox.showTagColors = !mailbox.showTagColors">
-						<template v-if="mailbox.showTagColors">Hide</template>
-						<template v-else>Show</template>
-						tag colors
-					</button>
-				</li>
-			</ul>
+		<div class="mt-4">
+			<DropdownMenu>
+				<DropdownMenuTrigger as-child>
+					<Button variant="outline" size="sm" class="w-full justify-between">
+						<Tag class="h-4 w-4" />
+						Tags
+						<ChevronDown class="h-4 w-4 opacity-50" />
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" class="w-48">
+					<DropdownMenuItem @click="openEditTags">Edit tags</DropdownMenuItem>
+					<DropdownMenuItem @click="mailbox.showTagColors = !mailbox.showTagColors">
+						{{ mailbox.showTagColors ? "Hide" : "Show" }} tag colors
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
 		</div>
-		<div class="list-group mt-1 mb-2">
+		<div class="mt-2 flex flex-col gap-1">
 			<RouterLink
 				v-for="tag in mailbox.tags"
 				:key="tag"
 				:to="toTagUrl(tag)"
-				:style="mailbox.showTagColors ? { borderLeftColor: colorHash(tag), borderLeftWidth: '4px' } : ''"
-				class="list-group-item list-group-item-action small px-2"
-				:class="inSearch(tag) ? 'active' : ''"
-				@click.exact="hideNav"
-				@click="pagination.start = 0"
+				:style="mailbox.showTagColors ? { borderLeftColor: colorHash(tag), borderLeftWidth: '4px' } : {}"
+				class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+				:class="inSearch(tag) ? 'bg-muted font-medium' : ''"
+				@click="hideNav(); pagination.start = 0"
 				@click.meta="toggleTag($event, tag)"
 				@click.ctrl="toggleTag($event, tag)"
 			>
-				<i v-if="inSearch(tag)" class="bi bi-tag-fill"></i>
-				<i v-else class="bi bi-tag"></i>
+				<Tag class="h-3.5 w-3.5 shrink-0" />
 				{{ tag }}
 			</RouterLink>
 		</div>
